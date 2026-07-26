@@ -1,31 +1,39 @@
-# 🧹 HSR Pro+ Vacuum Tuya Local Control & Reverse Engineering 🎮
+# 🧹 HSR Pro+ Vacuum Tuya Local Control & Teleoperation 🎮
 
-Reverse-engineered local control and teleoperation software for the **HSR Pro+** Tuya-based robot vacuum cleaner. Operates completely in local Wi-Fi networks without Tuya cloud dependency.
+Reverse-engineered local control software for the **HSR Pro+** Tuya-based robot vacuum cleaner. Operates completely in local Wi-Fi networks without Tuya cloud dependency.
 
 ---
 
 ## 🌟 Key Features
 
-- **Local Control via Tuya v3.3 Protocol**: AES-128-ECB encrypted communication directly over TCP port 6668.
-- **Physical Gamepad Teleoperation**: Native Pygame driver for Xbox, PlayStation (DualShock/DualSense), and generic USB joysticks.
-- **Modern Web Control UI**: Responsive browser D-Pad controller (`http://localhost:8888`) with smooth keyboard combination stack (`W`/`A`/`S`/`D`).
+- **Local Control via Tuya v3.3 Protocol**: AES-128-ECB encrypted communication over TCP port 6668.
+- **Physical Gamepad Controller (`Start_Joystick.bat`)**: Native Pygame driver for Xbox, PlayStation (DualShock/DualSense), and generic USB joysticks.
+- **Native Keyboard Controller (`Start_Keyboard.bat`)**: Standalone Pygame WASD window controller (no browser needed).
+- **Web UI Server (`Start_Web.bat`)**: Browser D-Pad UI (`http://localhost:8888`).
 - **Non-blocking Pulse Streaming (`nowait=True`)**: High-rate continuous 100ms pulse streaming for smooth motor movement.
 - **Persistent Socket Management**: Built-in heartbeat daemon (Cmd 0x09) every 7 seconds to keep Tuya TCP session alive.
 
 ---
 
-## 🏗️ Project Structure
+## 📁 Project Structure
 
 ```
-├── robot_app_laptop.py       # Main local app (Web Server + Pygame Gamepad Driver + Tuya Engine)
-├── joystick_robot_ctrl.py    # Standalone Pygame joystick driver for terminal
-├── web_joystick.py           # Web UI server for Raspberry Pi or local deployment
-├── Старт_Проекта.bat         # 1-Click Windows batch launcher
-├── robot_traffic.pcap        # Captured network traffic from SmartLife phone app
-├── decrypt_captured.py       # PCAP traffic decrypter tool
-├── dump_robot_status.py      # Robot Data Points (DP) status parser tool
-├── test_robot_direct_drive.py# Direct command testing script
-└── README.md
+├── Start_Joystick.bat        # 1-Click launcher for Joystick control
+├── Start_Keyboard.bat        # 1-Click launcher for WASD Keyboard control
+├── Start_Web.bat             # 1-Click launcher for Web UI control
+├── tuya_client.py            # Core Tuya v3.3 driver module
+├── keyboard_ctrl.py          # Pygame WASD Keyboard controller
+├── joystick_ctrl.py          # Pygame Gamepad controller
+├── web_app.py                # Web Joystick server (http://localhost:8888)
+├── rpi/                      # Raspberry Pi deployment & NAT bridge scripts
+│   ├── install_tinytuya.py
+│   ├── setup_rpi_port_forward.py
+│   └── upload_and_run_web.py
+└── reverse_tools/            # Reverse engineering & traffic analysis
+    ├── robot_traffic.pcap    # Captured SmartLife traffic
+    ├── decrypt_captured.py   # AES decrypter
+    ├── dump_robot_status.py  # Data Points parser
+    └── inspect_full_traffic.py
 ```
 
 ---
@@ -43,12 +51,10 @@ Reverse-engineered local control and teleoperation software for the **HSR Pro+**
 
 ## 🚀 Quick Start (Windows)
 
-1. Connect laptop and robot to the local Wi-Fi network.
-2. Double click **`Старт_Проекта.bat`** or run:
-   ```bash
-   python robot_app_laptop.py
-   ```
-3. Open **`http://localhost:8888`** in your browser, or plug in a USB Gamepad to start driving!
+Double-click any of the 1-click launchers in the project root:
+- **`Start_Joystick.bat`**: Drive using physical Gamepad / Joystick.
+- **`Start_Keyboard.bat`**: Drive using WASD / Arrow keys in a native window.
+- **`Start_Web.bat`**: Open `http://localhost:8888` in browser.
 
 ---
 

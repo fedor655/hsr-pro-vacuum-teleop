@@ -5,12 +5,10 @@ import time
 import threading
 from http.server import HTTPServer, BaseHTTPRequestHandler
 import tinytuya
-import pygame
 
 DEVICE_ID = "bfe1859c097535d453ylvw"
 LOCAL_KEY = "8)/;M4R[u0Ch'/@7"
-ROBOT_IP = "192.168.0.14" # Transparent gateway bridge to robot on port 6668
-ROBOT_PORT = 6668
+ROBOT_IP = "192.168.50.100"
 PORT = 8888
 
 last_status = "Ready"
@@ -23,18 +21,13 @@ device = None
 def get_device():
     global device, last_status
     if device is None:
-        try:
-            d = tinytuya.Device(DEVICE_ID, ROBOT_IP, LOCAL_KEY)
-            d.set_version(3.3)
-            d.set_port(ROBOT_PORT)
-            d.set_socketPersistent(True)
-            d.set_socketNODELAY(True)
-            d.set_socketTimeout(3)
-            device = d
-            last_status = "Connected to Robot"
-            print("[+] Connected to Robot Vacuum directly!")
-        except Exception as e:
-            last_status = f"Conn error: {e}"
+        d = tinytuya.Device(DEVICE_ID, ROBOT_IP, LOCAL_KEY)
+        d.set_version(3.3)
+        d.set_socketPersistent(True)
+        d.set_socketNODELAY(True)
+        d.set_socketTimeout(3)
+        device = d
+        last_status = "Connected"
     return device
 
 def continuous_drive_loop():
@@ -88,13 +81,14 @@ HTML_PAGE = """<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Robot Control Center</title>
+    <title>HSR Pro+ Steering & Gamepad</title>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
         body {
             font-family: 'Outfit', sans-serif;
-            background: #090d16; color: #f1f5f9;
+            background: #090d16;
+            color: #f1f5f9;
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             min-height: 100vh; padding: 20px;
         }
@@ -102,9 +96,10 @@ HTML_PAGE = """<!DOCTYPE html>
             width: 100%; max-width: 380px;
             background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(20px);
             border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 32px;
-            padding: 28px 24px; box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+            padding: 26px 22px; box-shadow: 0 25px 60px rgba(0,0,0,0.6);
             text-align: center;
         }
+        .header { margin-bottom: 20px; }
         .title {
             font-size: 24px; font-weight: 700;
             background: linear-gradient(135deg, #38bdf8, #818cf8);
@@ -112,9 +107,16 @@ HTML_PAGE = """<!DOCTYPE html>
         }
         .status {
             display: inline-flex; align-items: center; gap: 8px;
-            padding: 6px 14px; background: rgba(56, 189, 248, 0.1);
+            padding: 5px 12px; background: rgba(56, 189, 248, 0.1);
             border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 20px;
-            font-size: 12px; color: #38bdf8; margin-top: 8px; font-weight: 600;
+            font-size: 11px; color: #38bdf8; margin-top: 6px; font-weight: 600;
+        }
+        .gp-status {
+            display: inline-block;
+            padding: 8px 12px; background: rgba(168, 85, 247, 0.12);
+            border: 1px solid rgba(168, 85, 247, 0.25); border-radius: 16px;
+            font-size: 11px; color: #c084fc; margin-top: 10px; font-weight: 600;
+            line-height: 1.4;
         }
         .dot { width: 8px; height: 8px; background: #38bdf8; border-radius: 50%;
             box-shadow: 0 0 10px #38bdf8; animation: pulse 2s infinite; }
@@ -145,14 +147,24 @@ HTML_PAGE = """<!DOCTYPE html>
             background: #ef4444; color: #fff; box-shadow: 0 0 25px rgba(239,68,68,0.7);
         }
 
-        .hint { font-size: 11px; color: #64748b; margin-top: 18px; line-height: 1.5; }
-        kbd { background: #1e293b; padding: 2px 6px; border-radius: 4px; color: #94a3b8; border: 1px solid rgba(255,255,255,0.1); }
+        .debug-box {
+            margin-top: 14px; background: #060911;
+            border: 1px solid rgba(255,255,255,0.05); border-radius: 12px;
+            padding: 10px; font-family: monospace; font-size: 10px;
+            color: #38bdf8; text-align: left; word-break: break-all;
+        }
     </style>
 </head>
 <body>
     <div class="card">
-        <div class="title">Robot Control Center</div>
-        <div class="status"><div class="dot"></div><span id="st">Локальное управление</span></div>
+        <div class="header">
+            <div class="title">HSR Pro+ Steering</div>
+            <div class="status"><div class="dot"></div><span id="st">Подключение...</span></div>
+            <br>
+            <div class="gp-status" id="gp-stat">
+                🎮 Геймпад не нажат!<br><span style="font-size:10px; color:#cbd5e1;">Нажмите любую кнопку на джойстике</span>
+            </div>
+        </div>
 
         <div class="dpad">
             <div></div>
@@ -168,9 +180,8 @@ HTML_PAGE = """<!DOCTYPE html>
             <div></div>
         </div>
 
-        <div class="hint">
-            Клавиатура: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd><br>
-            🎮 Физический геймпад: Управляйте напрямую с ноутбука!
+        <div class="debug-box" id="dbg">
+            [Геймпад инфо]: Ожидание нажатия кнопки на джойстике...
         </div>
     </div>
 
@@ -178,6 +189,7 @@ HTML_PAGE = """<!DOCTYPE html>
 function ev(e){ e.preventDefault(); }
 
 let currentDir = 'stop';
+
 function sendDrive(d) {
     if (d === currentDir) return;
     currentDir = d;
@@ -196,6 +208,7 @@ setInterval(() => {
 }, 2000);
 
 let activeKeys = new Set();
+
 const keyMap = {
     'KeyW': { id: 'bw', dir: 'forward' },
     'KeyS': { id: 'bb', dir: 'backward' },
@@ -235,8 +248,11 @@ function resetAllKeysAndStop() {
 }
 
 function touchDrive(d) {
-    if (d === 'stop') resetAllKeysAndStop();
-    else sendDrive(d);
+    if (d === 'stop') {
+        resetAllKeysAndStop();
+    } else {
+        sendDrive(d);
+    }
 }
 
 document.addEventListener('keydown', (e) => {
@@ -256,6 +272,88 @@ document.addEventListener('keyup', (e) => {
         updateKeyboardState();
     }
 });
+
+// ================= ROBUST GAMEPAD ENGINE =================
+let lastGpDir = 'stop';
+
+function pollGamepad() {
+    const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let activeGp = None = null;
+    
+    for (let i = 0; i < gamepads.length; i++) {
+        if (gamepads[i] && gamepads[i].connected) {
+            activeGp = gamepads[i];
+            break;
+        }
+    }
+
+    const statBox = document.getElementById('gp-stat');
+    const dbgBox = document.getElementById('dbg');
+
+    if (!activeGp) {
+        statBox.innerHTML = `🎮 Нажмите <b>любую кнопку</b> на джойстике!`;
+        statBox.style.color = '#c084fc';
+        return;
+    }
+
+    statBox.innerHTML = `🎮 Подключен: <b>${activeGp.id.slice(0, 22)}</b>`;
+    statBox.style.color = '#34d399';
+
+    let dir = 'stop';
+
+    // 1. Check all standard D-Pad buttons
+    const btnUp = activeGp.buttons[12] && activeGp.buttons[12].pressed;
+    const btnDown = activeGp.buttons[13] && activeGp.buttons[13].pressed;
+    const btnLeft = activeGp.buttons[14] && activeGp.buttons[14].pressed;
+    const btnRight = activeGp.buttons[15] && activeGp.buttons[15].pressed;
+
+    // 2. Check Action buttons (X/Y/A/B or 0..3) if non-standard D-Pad
+    const b0 = activeGp.buttons[0] && activeGp.buttons[0].pressed;
+    const b1 = activeGp.buttons[1] && activeGp.buttons[1].pressed;
+    const b2 = activeGp.buttons[2] && activeGp.buttons[2].pressed;
+    const b3 = activeGp.buttons[3] && activeGp.buttons[3].pressed;
+
+    // 3. Check axes 0, 1 (Left Stick), axes 2, 3, 4, 5 (Right Stick / D-Pad axes)
+    const ax0 = activeGp.axes[0] || 0;
+    const ax1 = activeGp.axes[1] || 0;
+    const ax2 = activeGp.axes[2] || 0;
+    const ax3 = activeGp.axes[3] || 0;
+    const ax4 = activeGp.axes[4] || 0;
+    const ax5 = activeGp.axes[5] || 0;
+
+    // Determine direction from axes or buttons
+    if (btnLeft || ax0 < -0.35 || ax2 < -0.35 || ax4 < -0.35) {
+        dir = 'turn_left';
+    } else if (btnRight || ax0 > 0.35 || ax2 > 0.35 || ax4 > 0.35) {
+        dir = 'turn_right';
+    } else if (btnUp || ax1 < -0.35 || ax3 < -0.35 || ax5 < -0.35) {
+        dir = 'forward';
+    } else if (btnDown || ax1 > 0.35 || ax3 > 0.35 || ax5 > 0.35) {
+        dir = 'backward';
+    }
+
+    // Display debug info
+    let pressedBtns = [];
+    activeGp.buttons.forEach((b, idx) => {
+        if (b.pressed) pressedBtns.push(idx);
+    });
+
+    dbgBox.innerHTML = `[Оси]: X:${ax0.toFixed(2)} Y:${ax1.toFixed(2)}<br>[Кнопки]: ${pressedBtns.length ? pressedBtns.join(', ') : 'нет'}<br>[Команда]: <b>${dir}</b>`;
+
+    // Highlight visual buttons on screen
+    document.getElementById('bw').classList.toggle('active', dir === 'forward');
+    document.getElementById('bb').classList.toggle('active', dir === 'backward');
+    document.getElementById('ba').classList.toggle('active', dir === 'turn_left');
+    document.getElementById('bd').classList.toggle('active', dir === 'turn_right');
+
+    if (dir !== lastGpDir) {
+        lastGpDir = dir;
+        sendDrive(dir);
+    }
+}
+
+setInterval(pollGamepad, 50);
+
 </script>
 </body>
 </html>
@@ -295,69 +393,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(json.dumps(data).encode('utf-8'))
 
-def pygame_gamepad_loop():
-    """ Native local Pygame Gamepad thread """
-    pygame.init()
-    pygame.joystick.init()
-    print("[*] Pygame Gamepad thread started...")
-    
-    last_dir = "stop"
-    DEADZONE = 0.25
-
-    while True:
-        try:
-            if pygame.joystick.get_count() > 0:
-                js = pygame.joystick.Joystick(0)
-                if not js.get_init():
-                    js.init()
-                    print(f"🎮 [Геймпад обнаружен]: {js.get_name()}")
-
-                pygame.event.pump()
-                n_axes = js.get_numaxes()
-                ax0 = js.get_axis(0) if n_axes > 0 else 0
-                ax1 = js.get_axis(1) if n_axes > 1 else 0
-                ax2 = js.get_axis(2) if n_axes > 2 else 0
-
-                l2_raw = js.get_axis(4) if n_axes > 4 else -1.0
-                r2_raw = js.get_axis(5) if n_axes > 5 else -1.0
-                r2_pressed = (r2_raw > -0.5)
-                l2_pressed = (l2_raw > -0.5)
-
-                hat_x, hat_y = (0, 0)
-                if js.get_numhats() > 0:
-                    hat_x, hat_y = js.get_hat(0)
-
-                cmd_dir = "stop"
-                if hat_x == -1 or ax0 < -DEADZONE or ax2 < -DEADZONE:
-                    cmd_dir = "turn_left"
-                elif hat_x == 1 or ax0 > DEADZONE or ax2 > DEADZONE:
-                    cmd_dir = "turn_right"
-                elif r2_pressed or hat_y == 1 or ax1 < -DEADZONE:
-                    cmd_dir = "forward"
-                elif l2_pressed or hat_y == -1 or ax1 > DEADZONE:
-                    cmd_dir = "backward"
-
-                if cmd_dir != last_dir:
-                    last_dir = cmd_dir
-                    start_driving(cmd_dir)
-
-            time.sleep(0.04)
-        except Exception as e:
-            time.sleep(1.0)
-
 def main():
     get_device()
-    
-    # Start Pygame Gamepad thread
-    gp_thread = threading.Thread(target=pygame_gamepad_loop, daemon=True)
-    gp_thread.start()
-
-    print(f"============================================================")
-    print(f"🚀 ПРОЕКТ ЗАПУЩЕН ЛОКАЛЬНО НА НОУТБУКЕ!")
-    print(f"🌐 Веб-интерфейс: http://localhost:8888")
-    print(f"🎮 Управление геймпадом: Подключите джойстик в USB")
-    print(f"============================================================")
-
+    print(f"=== HSR Pro+ Steering & Gamepad Debugger on port {PORT} ===")
     HTTPServer(('0.0.0.0', PORT), Handler).serve_forever()
 
 if __name__ == '__main__':
