@@ -19,7 +19,7 @@ class RobotVacuumClient:
         if self.device is None:
             d = tinytuya.Device(self.device_id, self.ip, self.local_key)
             d.set_version(3.3)
-            d.set_port(self.port)
+            d.port = self.port
             d.set_socketPersistent(True)
             d.set_socketNODELAY(True)
             d.set_socketTimeout(3)
