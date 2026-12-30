@@ -1,5 +1,7 @@
 # 🧹 HSR Pro+ Vacuum Tuya Local Control & Teleoperation 🎮
 
+> К сожалению, этого описания пока нет на русском. Его можно перевести самостоятельно, например встроенным переводчиком браузера.
+
 Reverse-engineered local control software for the **HSR Pro+** Tuya-based robot vacuum cleaner. Operates completely in local Wi-Fi networks without Tuya cloud dependency.
 
 ---
